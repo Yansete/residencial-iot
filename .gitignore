@@ -1,0 +1,17 @@
+# Claves reales del ESP32 (usar secrets.example.h como plantilla)
+firmware/**/secrets.h
+
+# Compilacion
+build/
+*.bin
+*.elf
+
+# Vercel
+.vercel/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/

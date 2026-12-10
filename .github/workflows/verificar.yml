@@ -1,0 +1,16 @@
+name: Verificar
+
+on: [push, pull_request]
+
+jobs:
+  pagina-sincronizada:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: pagina.h coincide con web/index.html
+        run: python3 tools/generar_pagina.py --check
+      - name: No hay secrets.h en el repositorio
+        run: |
+          if git ls-files | grep -q 'secrets\.h$'; then
+            echo "ERROR: secrets.h esta en el repositorio"; exit 1
+          fi
