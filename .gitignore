@@ -10,6 +10,7 @@ build/
 .vercel/
 
 # Sistema / editores
+secrets.h
 .DS_Store
 Thumbs.db
 .vscode/
