@@ -490,6 +490,53 @@ void publicarNube() {
   }
 }
 
+// Explica en el Monitor Serie por que fallo la conexion a EMQX
+const char* textoEstadoMqtt(int e) {
+  switch (e) {
+    case -4: return "sin respuesta del servidor (timeout)";
+    case -3: return "conexion perdida";
+    case -2: return "no se pudo abrir la conexion TCP/TLS";
+    case -1: return "desconectado";
+    case  1: return "protocolo rechazado";
+    case  2: return "client id rechazado";
+    case  3: return "servidor no disponible";
+    case  4: return "usuario o clave incorrectos (revisa SECRET_MQTT_USER/PASS)";
+    case  5: return "no autorizado (usuario o clave de esp32 en EMQX)";
+    default: return "desconocido";
+  }
+}
+
+void diagnosticarNube() {
+  Serial.print("[NUBE] Host: ["); Serial.print(MQTT_HOST); Serial.print("]  puerto ");
+  Serial.println(MQTT_PORT);
+  Serial.print("[NUBE] Memoria libre: "); Serial.println(ESP.getFreeHeap());
+
+  // 1) DNS
+  IPAddress ipNube;
+  if (!WiFi.hostByName(MQTT_HOST, ipNube)) {
+    Serial.println("[NUBE] PASO 1 FALLA: no se resuelve el nombre. Revisa SECRET_MQTT_HOST (sin mqtts://, sin puerto, sin espacios)");
+    return;
+  }
+  Serial.print("[NUBE] PASO 1 OK: DNS -> "); Serial.println(ipNube);
+
+  // 2) TCP simple al puerto 8883 (sin TLS)
+  WiFiClient prueba;
+  if (!prueba.connect(ipNube, MQTT_PORT, 5000)) {
+    Serial.println("[NUBE] PASO 2 FALLA: el puerto 8883 no responde. Tu red WiFi lo esta bloqueando -> prueba con el hotspot del celular");
+    return;
+  }
+  prueba.stop();
+  Serial.println("[NUBE] PASO 2 OK: el puerto 8883 esta abierto");
+
+  // 3) TLS
+  char err[120] = "";
+  tls.lastError(err, sizeof(err));
+  Serial.print("[NUBE] PASO 3 FALLA en TLS: "); Serial.println(err[0] ? err : "(sin detalle)");
+#ifdef SECRET_MQTT_CA
+  Serial.println("[NUBE] Estas usando SECRET_MQTT_CA: comentalo en secrets.h y prueba de nuevo");
+#endif
+}
+
 void vigilarNube() {
   if (!USAR_NUBE || !nubeConfigurada || !wifiOk) { nubeOk = false; return; }
 
@@ -520,8 +567,12 @@ void vigilarNube() {
     registrar("Nube conectada (EMQX)", 0, -1);
     cambio = true;
   } else {
+    int e = mqtt.state();
     Serial.print("[NUBE] Fallo, codigo ");
-    Serial.println(mqtt.state());
+    Serial.print(e);
+    Serial.print(": ");
+    Serial.println(textoEstadoMqtt(e));
+    if (e == -2) diagnosticarNube();
   }
 }
 
@@ -679,12 +730,12 @@ void setup() {
 #else
   tls.setInsecure();                       // Cifrado sin verificar certificado
 #endif
-  tls.setHandshakeTimeout(8);
+  tls.setHandshakeTimeout(15);             // Redes lentas: mas tiempo para el TLS
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(alLlegarMensaje);
   mqtt.setBufferSize(2048);
   mqtt.setKeepAlive(30);
-  mqtt.setSocketTimeout(5);
+  mqtt.setSocketTimeout(15);
 
   // Web local
   const char* cabeceras[] = {"Cookie"};
